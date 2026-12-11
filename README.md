@@ -1,5 +1,7 @@
 # Excel Flow
 
+[한국어 사용법](README.ko.md)
+
 **A Windows desktop application for cleaning, combining, and converting CSV files into formatted Excel spreadsheets.**
 
 Excel Flow helps users automate repetitive CSV data-cleaning tasks without writing code or using the command line.

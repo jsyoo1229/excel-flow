@@ -5,12 +5,12 @@ from openpyxl.utils import get_column_letter
 from openpyxl.styles import Font
 
 
-def clean_csv_files(data_folder, output_file, remove_missing=True):
+def clean_csv_files(data_folder, output_file, remove_missing=True, lang="en"):
     # Find all CSV files in the selected folder
     csv_files = list(data_folder.glob("*.csv"))
 
     if not csv_files:
-        raise ValueError("No CSV files were found in the selected folder.")
+        raise ValueError("선택한 폴더에 CSV 파일이 없습니다." if lang == "ko" else "No CSV files were found in the selected folder.")
 
 
     # Read CSV files
@@ -19,7 +19,10 @@ def clean_csv_files(data_folder, output_file, remove_missing=True):
 
     for file in csv_files:
         try:
-            df = pd.read_csv(file)
+            try:
+                df = pd.read_csv(file)
+            except UnicodeDecodeError:
+                df = pd.read_csv(file, encoding="cp949")
 
             # Remove whitespace from column names
             df.columns = df.columns.str.strip()
@@ -31,7 +34,7 @@ def clean_csv_files(data_folder, output_file, remove_missing=True):
 
 
     if not dataframes:
-        raise ValueError("None of the CSV files could be read.")
+        raise ValueError("CSV 파일을 읽을 수 없습니다. 인코딩과 형식을 확인하세요." if lang == "ko" else "None of the CSV files could be read.")
 
 
     # Count column structures
@@ -72,31 +75,20 @@ def clean_csv_files(data_folder, output_file, remove_missing=True):
 
 
     # Clean text columns
-    for column in combined.select_dtypes(include="str").columns:
+    for column in combined.select_dtypes(include=["object", "string"]).columns:
+        if not pd.api.types.is_string_dtype(combined[column]):
+            continue
         combined[column] = combined[column].str.strip()
         combined[column] = combined[column].replace("", pd.NA)
 
 
     # Find text-like columns
-    string_columns = (
+    candidate_columns = (
         combined
-        .select_dtypes(include="str")
+        .select_dtypes(include=["object", "string"])
         .columns
         .tolist()
     )
-
-    object_columns = (
-        combined
-        .select_dtypes(
-            include="object",
-            exclude="str"
-        )
-        .columns
-        .tolist()
-    )
-
-    candidate_columns = string_columns + object_columns
-
 
     # Convert numeric-looking columns
     for column in candidate_columns:
@@ -105,6 +97,7 @@ def clean_csv_files(data_folder, output_file, remove_missing=True):
             .astype("string")
             .str.replace(",", "", regex=False)
             .str.replace("$", "", regex=False)
+            .str.replace(r"^₩(?=\d)|(?<=\d)원$", "", regex=True)
         )
 
         numeric_values = pd.to_numeric(
@@ -119,7 +112,7 @@ def clean_csv_files(data_folder, output_file, remove_missing=True):
 
 
     # Detect date columns
-    for column in combined.select_dtypes(include="str").columns:
+    for column in combined.select_dtypes(include=["object", "string"]).columns:
         try:
             parsed_dates = pd.to_datetime(
                 combined[column],
@@ -167,6 +160,8 @@ def clean_csv_files(data_folder, output_file, remove_missing=True):
     # Format the Excel output
     workbook = load_workbook(output_file)
     worksheet = workbook.active
+    if lang == "ko":
+        worksheet.title = "정리 결과"
 
 
     # Make header cells bold
@@ -206,7 +201,7 @@ def clean_csv_files(data_folder, output_file, remove_missing=True):
 
         for cell in column_cells:
             if cell.value is not None:
-                cell_length = len(str(cell.value))
+                cell_length = sum(2 if ord(c) > 127 else 1 for c in str(cell.value))
 
                 max_length = max(
                     max_length,
@@ -238,3 +233,23 @@ def clean_csv_files(data_folder, output_file, remove_missing=True):
         "missing_rows_removed": missing_rows_removed,
         "rows_after_cleaning": len(cleaned),
     }
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="CSV → Excel")
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--lang", choices=["en", "ko"], default="en")
+    parser.add_argument("--keep-missing", action="store_true")
+    args = parser.parse_args()
+    try:
+        result = clean_csv_files(args.folder, args.output, not args.keep_missing, args.lang)
+    except (ValueError, OSError) as error:
+        parser.error(str(error))
+    if args.lang == "ko":
+        print(f"처리 {result['files_processed']}개 · 건너뜀 {result['files_skipped']}개 · 실패 {result['files_failed']}개")
+        print(f"중복 제거 {result['duplicate_rows_removed']}행 · 결측 제거 {result['missing_rows_removed']}행")
+        print(f"{result['rows_after_cleaning']}행 저장 완료 · {args.output}")
+    else:
+        print(result)

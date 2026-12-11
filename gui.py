@@ -6,9 +6,40 @@ from pathlib import Path
 from main import clean_csv_files
 
 
+KOREAN = {
+    "Cleaning...": "정리 중…",
+    "Clean CSV Files": "CSV 정리하기",
+    "Excel Flow": "Excel Flow",
+    "Combine, clean, and export your CSV files to Excel.": "여러 CSV 파일을 합치고 정리해 엑셀로 저장합니다.",
+    "CSV folder": "CSV 폴더",
+    "Select the folder containing the CSV files you want to combine.": "합칠 CSV 파일이 있는 폴더를 선택하세요.",
+    "Browse": "찾아보기",
+    "Output file": "저장할 파일",
+    "Choose where the cleaned Excel file should be saved.": "정리한 엑셀 파일의 저장 위치를 선택하세요.",
+    "Save As": "다른 이름으로 저장",
+    "Missing values": "빈칸 처리",
+    "Choose how rows containing missing data should be handled.": "값이 비어 있는 행을 어떻게 처리할까요?",
+    "Remove rows with missing values": "빈칸이 있는 행 삭제",
+    "Keep rows with missing values": "빈칸이 있는 행 유지",
+    "Select CSV Folder": "CSV 폴더 선택",
+    "Save Cleaned Excel File": "엑셀 파일 저장",
+    "Excel files": "엑셀 파일",
+    "No folder selected": "폴더 선택 필요",
+    "Please select a folder containing CSV files.": "CSV 파일이 있는 폴더를 선택하세요.",
+    "No output file selected": "저장 위치 선택 필요",
+    "Please select where the cleaned Excel file should be saved.": "엑셀을 저장할 위치를 선택하세요.",
+    "Cleaning failed": "정리 실패",
+    "Cleaning complete": "정리 완료",
+}
+
+
+def tr(text):
+    return KOREAN.get(text, text) if language.get() == "한국어" else text
+
+
 def select_folder():
     folder = filedialog.askdirectory(
-        title="Select CSV Folder"
+        title=tr("Select CSV Folder")
     )
 
     if folder:
@@ -22,10 +53,10 @@ def select_folder():
 
 def select_output_file():
     file = filedialog.asksaveasfilename(
-        title="Save Cleaned Excel File",
+        title=tr("Save Cleaned Excel File"),
         defaultextension=".xlsx",
         filetypes=[
-            ("Excel files", "*.xlsx")
+            (tr("Excel files"), "*.xlsx")
         ]
     )
 
@@ -39,15 +70,15 @@ def clean_files():
 
     if not folder:
         messagebox.showwarning(
-            "No folder selected",
-            "Please select a folder containing CSV files."
+            tr("No folder selected"),
+            tr("Please select a folder containing CSV files.")
         )
         return
 
     if not output:
         messagebox.showwarning(
-            "No output file selected",
-            "Please select where the cleaned Excel file should be saved."
+            tr("No output file selected"),
+            tr("Please select where the cleaned Excel file should be saved.")
         )
         return
 
@@ -59,7 +90,7 @@ def clean_files():
     )
 
     clean_button.config(
-        text="Cleaning...",
+        text=tr("Cleaning..."),
         state="disabled"
     )
     root.update_idletasks()
@@ -68,12 +99,13 @@ def clean_files():
         summary = clean_csv_files(
             data_folder,
             output_file,
-            remove_missing
+            remove_missing,
+            lang="ko" if language.get() == "한국어" else "en",
         )
 
     except Exception as error:
         messagebox.showerror(
-            "Cleaning failed",
+            tr("Cleaning failed"),
             str(error)
         )
 
@@ -91,14 +123,20 @@ def clean_files():
             f"Saved to:\n{output_file}"
         )
 
+        if language.get() == "한국어":
+            result_text = (
+                f"처리한 파일 {summary['files_processed']}개 · 건너뜀 {summary['files_skipped']}개 · 실패 {summary['files_failed']}개\n"
+                f"중복 제거 {summary['duplicate_rows_removed']}행 · 빈칸 포함 행 제거 {summary['missing_rows_removed']}행\n"
+                f"총 {summary['rows_after_cleaning']}행 저장 완료\n{output_file}"
+            )
         messagebox.showinfo(
-            "Cleaning complete",
+            tr("Cleaning complete"),
             result_text
         )
 
     finally:
         clean_button.config(
-            text="Clean CSV Files",
+            text=tr("Clean CSV Files"),
             state="normal"
         )
 
@@ -114,9 +152,10 @@ if getattr(sys, "frozen", False):
 else:
     base_path = Path(__file__).parent
 
-root.iconbitmap(
-    base_path / "assets" / "excel-flow.ico"
-)
+language = tk.StringVar(value="English")
+icon = base_path / "assets" / "excel-flow.ico"
+if sys.platform == "win32" and icon.exists():
+    root.iconbitmap(icon)
 
 root.title("Excel Flow")
 root.geometry("720x650")
@@ -195,7 +234,7 @@ title_label.pack()
 
 subtitle_label = tk.Label(
     header,
-    text="Combine, clean, and export your CSV files to Excel.",
+    text=tr("Combine, clean, and export your CSV files to Excel."),
     font=("Segoe UI", 10),
     bg="#f5f7fa",
     fg="#6b7280"
@@ -244,7 +283,7 @@ content.pack(
 
 input_label = tk.Label(
     content,
-    text="CSV folder",
+    text=tr("CSV folder"),
     font=("Segoe UI", 10, "bold"),
     bg="#ffffff",
     fg="#374151"
@@ -257,7 +296,7 @@ input_label.pack(
 
 input_help = tk.Label(
     content,
-    text="Select the folder containing the CSV files you want to combine.",
+    text=tr("Select the folder containing the CSV files you want to combine."),
     font=("Segoe UI", 9),
     bg="#ffffff",
     fg="#6b7280"
@@ -295,7 +334,7 @@ folder_entry.pack(
 
 browse_button = ttk.Button(
     input_frame,
-    text="Browse",
+    text=tr("Browse"),
     style="Secondary.TButton",
     command=select_folder
 )
@@ -311,7 +350,7 @@ browse_button.pack(
 
 output_label = tk.Label(
     content,
-    text="Output file",
+    text=tr("Output file"),
     font=("Segoe UI", 10, "bold"),
     bg="#ffffff",
     fg="#374151"
@@ -324,7 +363,7 @@ output_label.pack(
 
 output_help = tk.Label(
     content,
-    text="Choose where the cleaned Excel file should be saved.",
+    text=tr("Choose where the cleaned Excel file should be saved."),
     font=("Segoe UI", 9),
     bg="#ffffff",
     fg="#6b7280"
@@ -362,7 +401,7 @@ output_entry.pack(
 
 output_button = ttk.Button(
     output_frame,
-    text="Save As",
+    text=tr("Save As"),
     style="Secondary.TButton",
     command=select_output_file
 )
@@ -378,7 +417,7 @@ output_button.pack(
 
 missing_label = tk.Label(
     content,
-    text="Missing values",
+    text=tr("Missing values"),
     font=("Segoe UI", 10, "bold"),
     bg="#ffffff",
     fg="#374151"
@@ -391,7 +430,7 @@ missing_label.pack(
 
 missing_help = tk.Label(
     content,
-    text="Choose how rows containing missing data should be handled.",
+    text=tr("Choose how rows containing missing data should be handled."),
     font=("Segoe UI", 9),
     bg="#ffffff",
     fg="#6b7280"
@@ -405,7 +444,7 @@ missing_help.pack(
 
 remove_radio = ttk.Radiobutton(
     content,
-    text="Remove rows with missing values",
+    text=tr("Remove rows with missing values"),
     variable=missing_option,
     value="remove"
 )
@@ -418,7 +457,7 @@ remove_radio.pack(
 
 keep_radio = ttk.Radiobutton(
     content,
-    text="Keep rows with missing values",
+    text=tr("Keep rows with missing values"),
     variable=missing_option,
     value="keep"
 )
@@ -434,7 +473,7 @@ keep_radio.pack(
 
 clean_button = ttk.Button(
     content,
-    text="Clean CSV Files",
+    text=tr("Clean CSV Files"),
     style="Primary.TButton",
     command=clean_files
 )
@@ -449,4 +488,21 @@ clean_button.pack(
 # Start GUI
 # --------------------------------------------------
 
+def translated_widgets(parent):
+    for widget in parent.winfo_children():
+        if "text" in widget.keys() and widget.cget("text") in KOREAN:
+            yield widget, widget.cget("text")
+        yield from translated_widgets(widget)
+
+
+def change_language(event):
+    for widget, original in labels:
+        widget.configure(text=tr(original))
+
+
+labels = list(translated_widgets(root))
+selector = ttk.Combobox(root, textvariable=language, values=["English", "한국어"],
+                        state="readonly", width=10)
+selector.place(relx=1, x=-32, y=36, anchor="ne")
+selector.bind("<<ComboboxSelected>>", change_language)
 root.mainloop()
