@@ -158,8 +158,7 @@ if sys.platform == "win32" and icon.exists():
     root.iconbitmap(icon)
 
 root.title("Excel Flow")
-root.geometry("720x650")
-root.resizable(False, False)
+
 root.configure(bg="#f5f7fa")
 
 
@@ -505,4 +504,10 @@ selector = ttk.Combobox(root, textvariable=language, values=["English", "한국�
                         state="readonly", width=10)
 selector.place(relx=1, x=-32, y=36, anchor="ne")
 selector.bind("<<ComboboxSelected>>", change_language)
+root.update_idletasks()
+width = max(720, root.winfo_reqwidth())
+height = max(650, root.winfo_reqheight())
+left = max(0, (root.winfo_screenwidth() - width) // 2)
+top = max(0, (root.winfo_screenheight() - height - 60) // 2)
+root.geometry(f"{width}x{height}+{left}+{top}")
 root.mainloop()
