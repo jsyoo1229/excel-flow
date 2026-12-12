@@ -1,0 +1,38 @@
+name: Windows Excel Flow
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt pyinstaller pillow
+      - name: Exercise Korean GUI and inspect workbook
+        run: python windows_smoke.py
+      - name: Package desktop application
+        run: python -m PyInstaller --onefile --windowed --name ExcelFlow --icon assets/excel-flow.ico --add-data "assets/excel-flow.ico:assets" gui.py
+      - name: Launch packaged app
+        run: |
+          $app = Start-Process dist/ExcelFlow.exe -PassThru
+          for ($i = 0; $i -lt 60; $i++) {
+            if (Get-Process ExcelFlow | Where-Object MainWindowTitle -eq 'Excel Flow') { break }
+            Start-Sleep 1
+          }
+          if ($i -eq 60) { throw "Window did not open" }
+          Stop-Process -Name ExcelFlow
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ExcelFlow-Windows
+          path: |
+            dist/ExcelFlow.exe
+            korean.png
+            orders.xlsx
+            samples/ko/

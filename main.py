@@ -5,6 +5,17 @@ from openpyxl.utils import get_column_letter
 from openpyxl.styles import Font
 
 
+def is_identifier(column):
+    name = "".join(column.split())
+    return name.endswith(("번호", "우편번호", "연락처", "코드", "바코드", "휴대폰", "전화", "품번"))
+
+
+def read_orders(file, encoding):
+    headers = pd.read_csv(file, encoding=encoding, nrows=0).columns
+    types = {name: "string" for name in headers if is_identifier(name)}
+    return pd.read_csv(file, encoding=encoding, dtype=types)
+
+
 def clean_csv_files(data_folder, output_file, remove_missing=True, lang="en"):
     # Find all CSV files in the selected folder
     csv_files = list(data_folder.glob("*.csv"))
@@ -20,9 +31,9 @@ def clean_csv_files(data_folder, output_file, remove_missing=True, lang="en"):
     for file in csv_files:
         try:
             try:
-                df = pd.read_csv(file)
+                df = read_orders(file, "utf-8-sig")
             except UnicodeDecodeError:
-                df = pd.read_csv(file, encoding="cp949")
+                df = read_orders(file, "cp949")
 
             # Remove whitespace from column names
             df.columns = df.columns.str.strip()
@@ -92,6 +103,8 @@ def clean_csv_files(data_folder, output_file, remove_missing=True, lang="en"):
 
     # Convert numeric-looking columns
     for column in candidate_columns:
+        if is_identifier(column):
+            continue
         cleaned_values = (
             combined[column]
             .astype("string")
@@ -113,6 +126,8 @@ def clean_csv_files(data_folder, output_file, remove_missing=True, lang="en"):
 
     # Detect date columns
     for column in combined.select_dtypes(include=["object", "string"]).columns:
+        if is_identifier(column):
+            continue
         try:
             parsed_dates = pd.to_datetime(
                 combined[column],
