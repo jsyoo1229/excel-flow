@@ -36,3 +36,5 @@ jobs:
             korean.png
             orders.xlsx
             samples/ko/
+            samples/orders/
+            combined.xlsx
