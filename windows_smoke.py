@@ -25,4 +25,13 @@ with patch.object(gui.messagebox, "showinfo") as info, patch.object(gui.messageb
 sheet = load_workbook("orders.xlsx").active
 assert sheet.title == "정리 결과"
 assert sorted(row[2] for row in list(sheet.values)[1:]) == [3000, 12000]
+gui.orders.set(True)
+gui.folder_path.set("samples/orders")
+gui.output_path.set("combined.xlsx")
+with patch.object(gui.messagebox, "showinfo"), patch.object(gui.messagebox, "showerror") as error:
+    gui.clean_button.invoke()
+    error.assert_not_called()
+rows = list(load_workbook("combined.xlsx").active.values)
+assert len(rows) == 3
+assert {row[1] for row in rows[1:]} == {"00001", "00002"}
 root.destroy()

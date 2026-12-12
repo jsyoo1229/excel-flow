@@ -10,13 +10,35 @@ def is_identifier(column):
     return name.endswith(("번호", "우편번호", "연락처", "코드", "바코드", "휴대폰", "전화", "품번"))
 
 
-def read_orders(file, encoding):
+def read_orders(file, encoding, orders):
+    if orders:
+        return pd.read_csv(file, encoding=encoding, dtype="string", keep_default_na=False)
     headers = pd.read_csv(file, encoding=encoding, nrows=0).columns
     types = {name: "string" for name in headers if is_identifier(name)}
     return pd.read_csv(file, encoding=encoding, dtype=types)
 
 
-def clean_csv_files(data_folder, output_file, remove_missing=True, lang="en"):
+ORDER_HEADERS = {
+    "주문번호": ("주문번호", "주문ID", "주문코드"),
+    "상품명": ("상품명", "주문상품명", "제품명"),
+    "수량": ("수량", "구매수량", "주문수량"),
+    "결제금액": ("결제금액", "총결제금액", "실결제금액"),
+}
+ALIASES = {alias: field for field, aliases in ORDER_HEADERS.items() for alias in aliases}
+
+
+def normalize_orders(file, frame):
+    names = [ALIASES.get("".join(name.split()).upper(), name) for name in frame.columns]
+    if len(names) != len(set(names)) or "원본파일" in names:
+        raise ValueError(f"{file.name} · 중복된 열 또는 예약된 열 이름 / ambiguous columns")
+    if not {"주문번호", "상품명"}.issubset(names):
+        raise ValueError(f"{file.name} · 주문번호와 상품명이 필요합니다 / missing order ID or product")
+    frame.columns = names
+    frame.insert(0, "원본파일", file.name)
+    return frame
+
+
+def clean_csv_files(data_folder, output_file, remove_missing=True, lang="en", orders=False):
     # Find all CSV files in the selected folder
     csv_files = list(data_folder.glob("*.csv"))
 
@@ -31,9 +53,9 @@ def clean_csv_files(data_folder, output_file, remove_missing=True, lang="en"):
     for file in csv_files:
         try:
             try:
-                df = read_orders(file, "utf-8-sig")
+                df = read_orders(file, "utf-8-sig", orders)
             except UnicodeDecodeError:
-                df = read_orders(file, "cp949")
+                df = read_orders(file, "cp949", orders)
 
             # Remove whitespace from column names
             df.columns = df.columns.str.strip()
@@ -72,7 +94,9 @@ def clean_csv_files(data_folder, output_file, remove_missing=True, lang="en"):
     skipped_files = []
 
     for file, df in dataframes:
-        if tuple(df.columns) == main_columns:
+        if orders:
+            valid_dataframes.append(normalize_orders(file, df))
+        elif tuple(df.columns) == main_columns:
             valid_dataframes.append(df)
         else:
             skipped_files.append(file)
@@ -103,7 +127,7 @@ def clean_csv_files(data_folder, output_file, remove_missing=True, lang="en"):
 
     # Convert numeric-looking columns
     for column in candidate_columns:
-        if is_identifier(column):
+        if is_identifier(column) or (orders and column not in ("수량", "결제금액")):
             continue
         cleaned_values = (
             combined[column]
@@ -126,7 +150,7 @@ def clean_csv_files(data_folder, output_file, remove_missing=True, lang="en"):
 
     # Detect date columns
     for column in combined.select_dtypes(include=["object", "string"]).columns:
-        if is_identifier(column):
+        if is_identifier(column) or (orders and column not in ("수량", "결제금액")):
             continue
         try:
             parsed_dates = pd.to_datetime(
@@ -158,7 +182,7 @@ def clean_csv_files(data_folder, output_file, remove_missing=True, lang="en"):
     rows_before_missing = len(cleaned)
 
     if remove_missing:
-        cleaned = cleaned.dropna()
+        cleaned = cleaned.dropna(subset=["주문번호", "상품명"] if orders else None)
 
     missing_rows_removed = (
         rows_before_missing - len(cleaned)
@@ -256,10 +280,11 @@ if __name__ == "__main__":
     parser.add_argument("folder", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--lang", choices=["en", "ko"], default="en")
+    parser.add_argument("--orders", action="store_true", help="한국어 주문서 열 통합 / Korean orders")
     parser.add_argument("--keep-missing", action="store_true")
     args = parser.parse_args()
     try:
-        result = clean_csv_files(args.folder, args.output, not args.keep_missing, args.lang)
+        result = clean_csv_files(args.folder, args.output, not args.keep_missing, args.lang, args.orders)
     except (ValueError, OSError) as error:
         parser.error(str(error))
     if args.lang == "ko":

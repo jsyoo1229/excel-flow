@@ -1,5 +1,7 @@
 name: Windows Excel Flow
 on:
+  push:
+    branches: [feature/kr-commerce]
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,3 +38,5 @@ jobs:
             korean.png
             orders.xlsx
             samples/ko/
+            samples/orders/
+            combined.xlsx

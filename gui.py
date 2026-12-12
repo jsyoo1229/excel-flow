@@ -7,6 +7,7 @@ from main import clean_csv_files
 
 
 KOREAN = {
+    "Korean orders": "주문서 통합",
     "Cleaning...": "정리 중…",
     "Clean CSV Files": "CSV 정리하기",
     "Excel Flow": "Excel Flow",
@@ -100,6 +101,7 @@ def clean_files():
             data_folder,
             output_file,
             remove_missing,
+            orders=orders.get(),
             lang="ko" if language.get() == "한국어" else "en",
         )
 
@@ -499,6 +501,9 @@ def change_language(event):
         widget.configure(text=tr(original))
 
 
+orders = tk.BooleanVar(value=False)
+order_toggle = ttk.Checkbutton(root, text=tr("Korean orders"), variable=orders)
+order_toggle.place(relx=1, x=-32, y=68, anchor="ne")
 labels = list(translated_widgets(root))
 selector = ttk.Combobox(root, textvariable=language, values=["English", "한국어"],
                         state="readonly", width=10)
